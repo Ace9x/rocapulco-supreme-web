@@ -1,8 +1,12 @@
 // Rocapulco Supreme ⇄ Supabase (project ace-platform, free tier). Public publishable key only — all access is enforced by Row Level Security.
 // Riders book as guests via book_ride() (no account needed); the Dispatch Center signs in with a dispatcher account.
 // If the server is unreachable the app keeps working over the live relay bus (transport.js).
+// Sandbox (?sandbox=1&transport=local&ns=sbx…) must never create a client, restore a live session, or call the project.
+import { inSandbox } from './sandbox.js';
+const SANDBOX = typeof location !== 'undefined' && inSandbox();
 export const SUPABASE = { url: 'https://czjwiudbasqwlwvezmaz.supabase.co', anonKey: 'sb_publishable_I9N8lydmQ1h6NQD6JT-jDQ_PQkjsBAK' };
-let _sb; export async function sb() { if (_sb) return _sb; const { createClient } = await import('./vendor/supabase.js'); _sb = createClient(SUPABASE.url, SUPABASE.anonKey, { auth: { persistSession: true, storageKey: 'roca-sb-auth' } }); globalThis.ROC_SB = _sb; return _sb; }
+const sandboxOff = () => { throw Object.assign(new Error('sandbox: server disabled'), { sandbox: true }); };
+let _sb; export async function sb() { if (SANDBOX) return sandboxOff(); if (_sb) return _sb; const { createClient } = await import('./vendor/supabase.js'); _sb = createClient(SUPABASE.url, SUPABASE.anonKey, { auth: { persistSession: true, storageKey: 'roca-sb-auth' } }); globalThis.ROC_SB = _sb; return _sb; }
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 const flat = d => /jfk|kennedy/i.test(d || '') ? 'JFK' : /laguardia|lga/i.test(d || '') ? 'LGA' : null;
 export async function bookRide(t) { const c = await sb(); const r = must(await c.rpc('book_ride', { p: { ext_id: t.id, rider_name: t.rider?.name, rider_phone: t.rider?.phone, pickup_address: t.pickup?.name || t.pickup?.label || t.pickup?.address || 'Pickup', pickup_lat: t.pickup?.lat, pickup_lng: t.pickup?.lng,
@@ -56,7 +60,7 @@ export function validateCreds(email, password) { if (!email) return 'Enter your 
   if (!password) return 'Enter a password.'; if (password.length < 8) return 'Password must be at least 8 characters.'; return null; }
 export const niceErr = e => { const m = e?.message || String(e); return /rate limit/i.test(m) ? 'Too many sign-up emails right now. Please try again in an hour or call dispatch.' : /already registered/i.test(m) ? 'An account with this email already exists. Use Sign in.'
   : /invalid login/i.test(m) ? 'Wrong email or password.' : /not confirmed/i.test(m) ? 'Confirm your email first (check your inbox), then sign in.' : /different email/i.test(m) ? 'This invite is for a different email. Sign in with the email the invite was sent to (and confirm it first).' : /invite/i.test(m) ? 'That invite code is invalid, expired or already used.' : m; };
-let _prov; export async function providers() { if (_prov) return _prov; try { const r = await fetch(SUPABASE.url + '/auth/v1/settings', { headers: { apikey: SUPABASE.anonKey } }); const j = await r.json(); _prov = { google: !!j.external?.google, apple: !!j.external?.apple }; } catch { _prov = { google: false, apple: false }; } return _prov; }
+let _prov; export async function providers() { if (SANDBOX) return { google: false, apple: false }; if (_prov) return _prov; try { const r = await fetch(SUPABASE.url + '/auth/v1/settings', { headers: { apikey: SUPABASE.anonKey } }); const j = await r.json(); _prov = { google: !!j.external?.google, apple: !!j.external?.apple }; } catch { _prov = { google: false, apple: false }; } return _prov; }
 export async function oauth(provider) { const c = await sb(); const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: location.href.split('#')[0].split('?')[0] + location.hash } }); if (error) throw error; }
 export async function session() { const c = await sb(); return (await c.auth.getSession()).data.session; }
 export async function me() { const c = await sb(), s = await session(); if (!s) return null; const { data } = await c.from('profiles').select('display_name,taxi_role,role').eq('id', s.user.id).maybeSingle();
@@ -116,7 +120,7 @@ export function staffGate(sheet, { app, allowed }) { const T = app === 'driver' 
     check(); }); }
 
 // Rider account card (Google / Apple / email). Guests can still book with just name + phone.
-export async function mountRiderAccount(el, onChange = () => {}) { const p = await providers(); const c = await sb();
+export async function mountRiderAccount(el, onChange = () => {}) { if (SANDBOX) { if (el) el.innerHTML = ''; onChange(null); return; } const p = await providers(); const c = await sb();
   const draw = async (msg = '') => { const m = await me().catch(() => null);
     if (m) { el.innerHTML = `<div class="card acct"><div>Signed in as <b>${esc(m.name)}</b> ${m.verified ? `<span class="vbadge" title="Email confirmed">✓ Verified</span>` : '<span class="dchip warn">email not confirmed</span>'}<div class="muted">${esc(m.email || '')}</div></div><span><button class="btn link" id="rout">Sign out</button> <button class="btn link" id="rall" title="Ends every session on every device">Sign out all devices</button></span></div><div id="rpk"></div>`; passkeyUI(el.querySelector('#rpk'), 'Rocapulco'); el.querySelector('#rout').onclick = async () => { await signOut(); onChange(null); draw(); }; el.querySelector('#rall').onclick = async () => { await signOutEverywhere(); onChange(null); draw('Signed out on every device.'); }; onChange(m); return; }
     el.innerHTML = `<div class="acct-opts"><button class="btn oauth google" id="og" ${p.google ? '' : 'hidden'}><svg viewBox="0 0 24 24" class="ds-ic" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3c.9-2.8 3.4-5.2 6.4-5.2z"/></svg>Continue with Google</button>

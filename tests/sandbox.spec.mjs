@@ -3,8 +3,9 @@ const BASE = process.env.BASE || 'http://localhost:8099/';
 test.setTimeout(240000);
 test('sandbox: no-login driver + dispatch + rider complete a ride on-device, nothing hits the server', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 40.6054, longitude: -73.7551 }, permissions: ['geolocation'] });
-  const server = []; ctx.on('request', r => { if (/supabase\.co\/(rest|auth)/.test(r.url()) && !/auth\/v1\/settings/.test(r.url())) server.push(r.url()); });
+  const server = []; ctx.on('request', r => { if (/supabase\.co/.test(r.url())) server.push(r.url()); });
   const d = await ctx.newPage(); await d.goto(BASE + 'driver/'); await d.click('#sbxgo'); await expect(d.locator('#sbxban')).toBeVisible();
+  server.length = 0; // staff-gate may probe auth settings before the sandbox link; after this, nothing may hit the live project
   const qs = new URL(d.url()).search;
   await d.fill('input[name=name]', 'Sandbox Driver'); await d.fill('input[name=phone]', '7185550100'); await d.fill('input[name=car]', 'Black Camry'); await d.fill('input[name=plate]', 'T000000C'); await d.click('text=Continue');
   await d.check('#sim'); await d.click('#tg'); if (await d.locator('#locyes').isVisible().catch(() => false)) await d.click('#locyes'); await expect(d.locator('#dst')).toContainText('Online');

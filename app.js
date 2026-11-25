@@ -8,6 +8,7 @@ import * as learn from './learn.js';
 import { sign, verify, newKeyPair, samePub } from './sign.js';
 import { AIRPORTS, LANDMARKS, meetNote, addressVariants, localMatches } from './places.js';
 import { initI18n, lang, setLang } from './i18n.js';
+import { inSandbox } from './sandbox.js';
 
 // Three separate apps share this code: riders (main URL), /driver/ and /dispatch/ (set window.ROC_APP before loading).
 const APP = ['driver', 'dispatch'].find(a => a === (globalThis.ROC_APP || document.documentElement.dataset.app)) || 'rider';
@@ -25,8 +26,8 @@ let installEvt = null; addEventListener('beforeinstallprompt', (e) => { e.preven
 const NS0 = (Q.get('ns') || 'nyc').replace(/[^a-z0-9-]/gi, '').slice(0, 32) || 'nyc';
 const NS = Q.get('transport') === 'local' || NS0 === 'nyc' ? NS0 : 'nyc';
 // Sandbox: try the driver / dispatch / rider apps with no login and no server. Only on-device (BroadcastChannel) and only on an sbx- channel,
-// so nothing can reach real riders, drivers, bookings or relays.
-const SANDBOX = DL.get('sandbox') === '1' && Q.get('transport') === 'local' && /^sbx/.test(NS);
+// so nothing can reach real riders, drivers, bookings or relays. inSandbox() is shared with cloud.js so server calls stay blocked too.
+const SANDBOX = inSandbox(location.search, location.hash);
 const sandboxUrl = (path) => new URL(path + `?sandbox=1&transport=local&ns=${NS}&nosplash=1`, new URL('./', import.meta.url)).href;
 const SPEED = Math.min(20, Math.max(1, +Q.get('speed') || 4)); // simulation speed multiplier
 const $ = (s) => document.querySelector(s);
@@ -349,7 +350,7 @@ function profileForm(role, done) {
   <form id="pf"><input required name="name" placeholder="Full name" autocomplete="name"><input required name="phone" type="tel" placeholder="Phone" autocomplete="tel">
   ${role === 'driver' ? '<input required name="car" placeholder="Vehicle (e.g. Toyota Camry, yellow)"><input required name="plate" placeholder="Plate / TLC medallion #">' : ''}
   <button class="btn">Continue</button></form><p class="fine">${role === 'rider' ? 'Guest details stay on this device.' : 'Vehicle details are saved on this device.'}</p>`;
-  if (role === 'rider') import('./cloud.js').then(c => c.mountRiderAccount($('#racct'), m => { if (m && $('#pf')) { const n = $('#pf').elements.name; if (n && !n.value) n.value = m.name || ''; } })).catch(() => $('#racct')?.remove());
+  if (role === 'rider' && !SANDBOX) import('./cloud.js').then(c => c.mountRiderAccount($('#racct'), m => { if (m && $('#pf')) { const n = $('#pf').elements.name; if (n && !n.value) n.value = m.name || ''; } })).catch(() => $('#racct')?.remove());
   $('#pf').onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); d.id = (role === 'driver' ? 'drv-' : 'rdr-') + uid(); store.set('profile_' + role, d); done(d); };
 }
 
@@ -444,7 +445,7 @@ function rider() {
       $('#agree').onchange = (e) => { store.set('consent', e.target.checked ? { v: TERMS_V, at: new Date().toISOString() } : null); syncReq(); };
       const contact = () => { me.name = $('#gname').value.trim(); me.phone = $('#gphone').value.trim(); if (me.name && me.phone.replace(/\D/g, '').length >= 10) { const { guest, ...keep } = me; store.set('profile_rider', keep); return true; } return false; };
       ['#gname', '#gphone'].forEach(id => $(id).oninput = () => { contact(); syncReq(); });
-      $('#acctd').ontoggle = () => { if ($('#acctd').open && !$('#racct').childElementCount) import('./cloud.js').then(c => c.mountRiderAccount($('#racct'), m => { if (m?.name && !$('#gname').value) { $('#gname').value = m.name; contact(); syncReq(); } })).catch(() => { $('#racct').textContent = 'Account sign-in is unavailable right now — book as a guest.'; }); };
+      $('#acctd').ontoggle = () => { if ($('#acctd').open && !$('#racct').childElementCount) { if (SANDBOX) { $('#racct').innerHTML = '<p class="muted">Sandbox has no accounts — book as a guest. Nothing is sent to the server.</p>'; return; } import('./cloud.js').then(c => c.mountRiderAccount($('#racct'), m => { if (m?.name && !$('#gname').value) { $('#gname').value = m.name; contact(); syncReq(); } })).catch(() => { $('#racct').textContent = 'Account sign-in is unavailable right now — book as a guest.'; }); } };
       $('#req').onclick = () => { if (!contact()) { notify('Add your name and a 10-digit mobile number so your driver can reach you'); const bad = $('#gname').value ? $('#gphone') : $('#gname'); bad.focus(); bad.setAttribute('aria-invalid', 'true'); bad.classList.remove('shake'); void bad.offsetWidth; bad.classList.add('shake'); return; } if (store.get('consent')?.v !== TERMS_V) { notify('Please agree to the Terms & Privacy policy first'); const ag = $('#agree')?.closest('label') || $('#agree'); ag?.classList.remove('shake'); void ag?.offsetWidth; ag?.classList.add('shake'); return; } $('#when').hidden ? startRequest() : schedule(); };
       // deep link (?to=JFK&car=suv) lands on a priced quote; applied once per page load
       if (!plan.dl && DL.get('to')) { plan.dl = true; const to = DL.get('to').trim(), car = (DL.get('car') || '').toLowerCase();
@@ -864,7 +865,7 @@ function driver() {
       pin.onchange = async () => { const f = pin.files[0]; if (!f) return; vm('Saving photo…'); try { const c = await cloudP; await c.saveDriverPhoto(await c.photoToJpeg(f), null); docs = await c.myDocs(); idle(); notify('Photo saved — dispatch will review it'); } catch (e) { vm('Could not save photo: ' + e.message); } };
       $('#carsave').onclick = async () => { try { const c = await cloudP; await c.saveDriverPhoto(null, $('#carin').value); docs = await c.myDocs(); vm('Car saved'); } catch (e) { vm(e.message); } };
       $('#tlcgo').onclick = async () => { vm('Checking NYC TLC records…'); try { const c = await cloudP; await c.tlcVerify(); docs = await c.myDocs(); idle(); } catch (e) { vm('TLC check: ' + e.message); } };
-      (async () => { try { const xs = await (await cloudP).expiringDocs(30); if (xs.length && $('#vfy')) $('#vfy').insertAdjacentHTML('afterbegin', `<p class="err">${xs.map(x => `${esc(x.doc)} ${x.days_left < 0 ? 'expired' : 'expires in ' + x.days_left + ' days'}`).join(' · ')} — renew and update it here.</p>`); } catch {} })(); }
+      if (!SANDBOX) (async () => { try { const xs = await (await cloudP).expiringDocs(30); if (xs.length && $('#vfy')) $('#vfy').insertAdjacentHTML('afterbegin', `<p class="err">${xs.map(x => `${esc(x.doc)} ${x.days_left < 0 ? 'expired' : 'expires in ' + x.days_left + ' days'}`).join(' · ')} — renew and update it here.</p>`); } catch {} })(); }
     function wireDocs() { const f = $('#docf'); wireVerify(); if (!f) return; f.onsubmit = async (e) => { e.preventDefault(); const p = Object.fromEntries(new FormData(f)); p.wav = !!f.elements.wav.checked;
       $('#docmsg').textContent = 'Saving…'; try { docs = await (await cloudP).saveDocs(p); presence(true); idle(); notify('Documents saved — dispatch will review'); } catch (er) { $('#docmsg').textContent = 'Could not save: ' + er.message; } }; }
     function earnings() {
@@ -1014,7 +1015,7 @@ function admin() {
     if (!d) { t.state = 'requested'; t.assigned = null; t.note = 'No car free — retrying'; draw(); return setTimeout(() => cascade(tid), 10000); }
     ex.push(d.id); t.state = 'offered'; t.offerTo = d.id; t.note = null; assignTo(tid, d.id); t.offerAt = Date.now(); const at = t.offerAt;
     setTimeout(() => { const x = trips.get(tid); if (x && x.state === 'offered' && x.offerAt === at) { (x.declines ||= []).push(`${d.name}: no answer`); cascade(tid); } }, 18000); };
-  tlcReportsPanel($('#tlcr'));
+  if (SANDBOX) { if ($('#tlcr')) $('#tlcr').innerHTML = '<p class="muted">Sandbox: TLC reports never reach the server.</p>'; if ($('#tlco')) $('#tlco').innerHTML = '<p class="muted">Sandbox: TLC records check needs a real dispatcher login.</p>'; } else tlcReportsPanel($('#tlcr'));
   if (!SANDBOX && staff?.taxiRole === 'owner') import('./owner.js').then(o => o.mountOwner($('#ownr'), staff)).catch(() => {});
   if (!SANDBOX) import('./cloud.js').then(c => c.mountOverrides($('#tlco'))).catch(() => {});
   phoneBooking((pt) => { trips.set(pt.id, { id: pt.id, full: pt, phone: true, pickup: pt.pickup, pay: pt.pay, rider: pt.rider.name + ' (phone)', to: pt.dest.label.split(',')[0], fare: pt.fare, ts: pt.ts, state: 'requested' }); draw(); cascade(pt.id); });

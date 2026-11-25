@@ -127,3 +127,14 @@ test('TLC passenger hours: 10 h/24 h with 8 h reset, 60 h/week', () => {
   assert.ok(!passengerHours(rested, now).blocked);           // 9 h break since last ride → reset
   assert.equal(Math.round(passengerHours([{ startAt: now - 2 * H, endAt: now - H }], now).dayH), 1);
 });
+
+import { inSandbox } from '../sandbox.js';
+test('sandbox requires sandbox=1, transport=local in the query, and an sbx namespace', () => {
+  assert.equal(inSandbox('?sandbox=1&transport=local&ns=sbxabc', ''), true);
+  assert.equal(inSandbox('?transport=local&ns=sbxcs123', '#/rider?sandbox=1'), true);
+  assert.equal(inSandbox('?sandbox=1&transport=local&ns=nyc', ''), false);
+  assert.equal(inSandbox('?sandbox=1&ns=sbxabc', ''), false);
+  assert.equal(inSandbox('?transport=local&ns=sbxabc', ''), false);
+  assert.equal(inSandbox('?sandbox=1&transport=nostr&ns=sbxabc', ''), false);
+  assert.equal(inSandbox('', '#/rider?sandbox=1&transport=local&ns=sbx1'), false);
+});
