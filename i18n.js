@@ -27,9 +27,6 @@ const ES = {
   'See our rates': 'Ver tarifas', 'How fares work': 'Cómo funcionan las tarifas', 'Your name and phone — your driver texts or calls this number': 'Tu nombre y teléfono — tu conductor te escribe o llama a este número',
   'Have an account?': '¿Tienes cuenta?', 'Sign in instead': 'Inicia sesión', 'Sign in': 'Iniciar sesión', 'Dispatch online': 'Despacho en línea', 'Licensed NYC car service': 'Servicio de autos con licencia de NYC',
   'Note for driver (e.g. blue door, by the bodega)': 'Nota para el conductor (ej. puerta azul, junto a la bodega)',
-  'Call dispatch (718) 474-7100': 'Llamar a despacho (718) 474-7100', 'Rates': 'Tarifas', 'Drive with us': 'Conduce con nosotros',
-  'Licensed NYC car service ·': 'Servicio de autos con licencia de NYC ·',
-  'Type your pickup address': 'Escribe tu dirección de recogida', 'Name': 'Nombre', 'Mobile phone': 'Teléfono móvil',
 };
 const PAT = [
   [/^Hi (.+)$/, 'Hola $1'], [/^(\d+) min away$/, 'a $1 min'], [/^(\d+) min$/, '$1 min'], [/^Pay (\$[\d.]+) once — locked price$/, 'Paga $1 una sola vez — precio fijo'],
