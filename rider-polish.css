@@ -1,0 +1,92 @@
+/* Rocapulco rider polish — refines Highbeam, rider only. Loaded after highbeam.css. */
+body[data-app="rider"] {
+  --rp-top: inset 0 1px 0 rgb(255 255 255/.06);
+}
+/* sheet: layered surface + edge facing the map */
+body[data-app="rider"] #sheet {
+  background: #0F0F10;
+  border-top: 1px solid #2A2A2D;
+  box-shadow: 0 -12px 32px rgb(0 0 0/.55), inset 0 1px 0 rgb(255 255 255/.05);
+}
+@media (min-width:800px){ body[data-app="rider"] #sheet { border: 1px solid #2A2A2D; box-shadow: 0 16px 40px rgb(0 0 0/.55), inset 0 1px 0 rgb(255 255 255/.05);} }
+body[data-app="rider"] #sheet::before { background: #48484A; }
+
+/* header pills: crisp edge + depth (opaque black kept) */
+body[data-app="rider"] .logo, body[data-app="rider"] .net, body[data-app="rider"] .hcall, body[data-app="rider"] #lang {
+  border-color: #3A3A3C;
+  box-shadow: 0 8px 24px rgb(0 0 0/.5), inset 0 1px 0 rgb(255 255 255/.06);
+}
+
+/* type craft: bold sans kept, tighter display, balanced lines */
+body[data-app="rider"] .brand h1 { font-size: 32px; letter-spacing: -.03em !important; line-height: 1.05; }
+body[data-app="rider"] h2.where { letter-spacing: -.03em !important; }
+body[data-app="rider"] .brand .muted { text-wrap: balance; }
+body[data-app="rider"] .promise b, body[data-app="rider"] .car-card .vp, body[data-app="rider"] .sc.air b { font-variant-numeric: tabular-nums; }
+
+/* crest: keep white ring, add a fine outer ring and lift (no glow) */
+body[data-app="rider"] .crest {
+  border-width: 2px;
+  box-shadow: 0 0 0 6px #0F0F10, 0 0 0 7px #3A3A3C, 0 6px 16px rgb(0 0 0/.5);
+}
+
+/* primary: keep #06C167 fill (gate), add edge light + offset shadow */
+body[data-app="rider"] #go-rider, body[data-app="rider"] #req:not(:disabled), body[data-app="rider"] #onbnext {
+  box-shadow: inset 0 1px 0 rgb(255 255 255/.28), inset 0 -2px 0 rgb(0 0 0/.18), 0 8px 20px rgb(0 0 0/.45);
+}
+body[data-app="rider"] #req:disabled { box-shadow: none; }
+
+/* secondary call button: layered */
+body[data-app="rider"] .btn.call {
+  background: #1C1C1E;
+  border: 1px solid #3A3A3C;
+  box-shadow: var(--rp-top), 0 4px 12px rgb(0 0 0/.35);
+}
+
+/* route box and inputs */
+body[data-app="rider"] .routebox { background: #1C1C1E; border: 1px solid #2F2F33; box-shadow: var(--rp-top), 0 6px 16px rgb(0 0 0/.35); }
+body[data-app="rider"] #de { font-weight: 700; }
+body[data-app="rider"] input:not(#pu):not(#de), body[data-app="rider"] select { border: 1px solid #2F2F33; }
+
+/* cards */
+body[data-app="rider"] .card, body[data-app="rider"] .locask, body[data-app="rider"] .contact {
+  background: #1C1C1E; border: 1px solid #2F2F33; border-color: #2F2F33 !important; box-shadow: var(--rp-top);
+}
+body[data-app="rider"] .locask { padding: 12px 14px; }
+body[data-app="rider"] .locask .btn, body[data-app="rider"] .locask button { min-height: 48px; }
+body[data-app="rider"] #faresheet {
+  background: #161618; border: 1px solid #2F2F33; border-color: #2F2F33 !important; box-shadow: var(--rp-top);
+}
+body[data-app="rider"] #faresheet .row { border-bottom: 1px solid #2A2A2D; }
+body[data-app="rider"] #faresheet .row:last-of-type { border-bottom: 0; }
+
+/* chips */
+body[data-app="rider"] .shortcuts .ds-chip, body[data-app="rider"] .pop button {
+  background: #1C1C1E; border: 1px solid #2F2F33; box-shadow: var(--rp-top);
+}
+body[data-app="rider"] .shortcuts .sc.air { background: #161618 !important; border-color: rgb(6 193 103/.45) !important; }
+
+/* segmented */
+body[data-app="rider"] .seg { background: #161618; border: 1px solid #2A2A2D; }
+body[data-app="rider"] .seg button.on { box-shadow: 0 2px 6px rgb(0 0 0/.4); }
+
+/* car cards: surface + existing gold brand art given room */
+body[data-app="rider"] .car-card { background: #1C1C1E; border: 2px solid #2A2A2D; box-shadow: var(--rp-top), 0 4px 12px rgb(0 0 0/.3); }
+body[data-app="rider"] .car-card[aria-checked="true"] { border-color: #06C167 !important; background: #14201A !important; box-shadow: inset 3px 0 0 #06C167, var(--rp-top), 0 6px 16px rgb(0 0 0/.4) !important; }
+body[data-app="rider"] .car-art { width: 84px; }
+body[data-app="rider"] .car-art img { width: 84px; height: 42px; }
+
+/* Wallet / History hit area */
+body[data-app="rider"] .hi a { position: relative; }
+body[data-app="rider"] .hi a::after { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
+
+/* hover only on hover-capable pointers */
+@media (hover:hover) {
+  body[data-app="rider"] .shortcuts .ds-chip:hover, body[data-app="rider"] .pop button:hover { background: #242427; }
+  body[data-app="rider"] .btn.call:hover { background: #242427; }
+}
+body[data-app="rider"] :focus-visible { outline: 2px solid #06C167; outline-offset: 2px; }
+@media (prefers-reduced-motion:reduce) {
+  body[data-app="rider"] .car-art img, body[data-app="rider"] .car-card { transition: none !important; }
+}
+@media (max-width:389px){body[data-app="rider"] .btn.call{font-size:14px;padding-left:8px;padding-right:8px;gap:6px}}
+@media (max-width:339px){body[data-app="rider"] .btn.call{font-size:13px}}
